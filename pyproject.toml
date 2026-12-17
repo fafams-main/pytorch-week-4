@@ -1,0 +1,54 @@
+
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pytorch-week-4"
+version = "0.1.0"
+description = "Banking77 task specific datasets"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch==2.14.1",
+    "torchvision==0.29.2", 
+    "numpy==2.5.4",
+    "scikit-learn==1.9.1",
+    "pandas==3.1.1",
+    "matplotlib==3.11.2",
+    "pytest==9.1.1"
+]
+
+[tool.setuptools]
+package-dir = {"" = "."}
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["model", "model.*"]
+
+[tool.reproduce]
+
+split = [
+    "-m", "model.data",
+    "--split",
+    "--out", "{split_out}"
+]
+
+train_smoke = [
+    "-m", "model.cli",
+    "--smoke"
+]
+
+evaluate = [
+    "-m", "model.cli",
+    "--evaluate",
+    "--seed", "67",
+    "--checkpoint", "{checkpoint}",
+    "--metrics-out", "{metrics_out}"
+    
+]
+
+checkpoint_url = ""
+
+metric_name = ""
+metric_value = 
+tolerance = 
