@@ -40,10 +40,7 @@ def load_data():
 
     return train_df , test_df , categories
 
-train_df, test_df, categories = load_data()
 
-print(train_df.columns.tolist())
-print(train_df.head(2))
 
 def split_data(train_df):
     test_size = 0.20
@@ -77,7 +74,6 @@ def split_data(train_df):
 
     return train_subset, val_subset, train_idx, val_idx
 
-train_subset, val_subset, train_idx, val_idx = split_data(train_df)
 
 def save_split_indices(train_idx, val_idx, test_idx, output_path):
     split_indices = {
@@ -116,3 +112,31 @@ def parse_args():
     return parser.parse_args()
 
 
+def main():
+    args = parse_args()
+
+    if args.split:
+        train_df, test_df, categories = load_data()
+        label_to_id = {name: i for i, name in enumerate(categories)}
+        labels = train_df["category"].map(label_to_id)
+        assert not labels.isna().any(), "Found unmapped category values!"
+
+        indices = list(range(len(train_df)))
+        train_idx, val_idx = train_test_split(
+            indices,
+            test_size=0.20,
+            random_state=67,
+            stratify=labels,
+        )
+        assert set(train_idx).isdisjoint(set(val_idx)), "Train and val overlap!"
+        assert len(train_idx) + len(val_idx) == len(train_df), "Row count mismatch!"
+
+        test_idx = list(range(len(test_df)))
+        save_split_indices(train_idx, val_idx, test_idx, args.out)
+        print(f"[split] train={len(train_idx)} val={len(val_idx)} test={len(test_idx)}", flush=True)
+    else:
+        print("Use --split to generate the dataset split.")
+
+
+if __name__ == "__main__":
+    main()
