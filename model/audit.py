@@ -3,8 +3,10 @@ import json
 from collections import Counter
 from pathlib import Path
 import pandas as pd
+import numpy as np
 from .data import load_data
-
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 
 
@@ -131,8 +133,104 @@ def main():
         "validation_test":len(val_text & test_text),
     }
 
+    train_texts = sorted(train_text)
+    val_texts = sorted(val_text)
+    test_texts = sorted(test_text)
 
 
+    def count_near_duplicates(
+        a_mat,
+        b_mat,
+        *,
+        threshold: float = 0.85,
+        batch_size: int = 512,
+)   -> dict[str, int | float]:
+        if a_mat.shape[0] == 0 or b_mat.shape[0] == 0:
+            return {"threshold": threshold, "a_rows_matched": 0, "pair_hits_above_threshold": 0}
+
+        matched_rows = 0
+        pair_hits = 0
+
+        for start in range(0, a_mat.shape[0], batch_size):
+            end = min(start + batch_size, a_mat.shape[0])
+            sims = cosine_similarity(a_mat[start:end], b_mat)  # shape: (batch, len(b))
+            hits = sims >= threshold
+            matched_rows += int(hits.any(axis=1).sum())
+            pair_hits += int(hits.sum())
+
+        return {
+            "threshold": threshold,
+            "a_rows_matched": matched_rows,
+            "pair_hits_above_threshold": pair_hits,
+    }
+
+    near_duplicates = {}
+
+    if train_text and val_text and test_text:
+        vectorizer = TfidfVectorizer(
+        ngram_range=(1, 2),
+        min_df=2,
+        sublinear_tf=True,
+        )
+        train_mat = vectorizer.fit_transform(train_texts)
+        val_mat = vectorizer.transform(val_texts)
+        test_mat = vectorizer.transform(test_texts)
+
+        threshold = 0.85
+        near_duplicates = {
+            "train_validation": count_near_duplicates(train_mat, val_mat, threshold=threshold),
+            "train_test": count_near_duplicates(train_mat, test_mat, threshold=threshold),
+            "validation_test": count_near_duplicates(val_mat, test_mat, threshold=threshold),
+        }
+
+    def top_near_duplicate_pairs(
+        a_texts: list[str],
+        b_texts: list[str],
+        a_mat,
+        b_mat,
+        *,
+        threshold: float = 0.85,
+        top_k: int = 5,
+        batch_size: int = 512,
+        exclude_exact: bool = True,
+    ) -> list[dict[str, object]]:
+        matches: list[tuple[float, int, int]] = []
+
+        for start in range(0, a_mat.shape[0], batch_size):
+            end = min(start + batch_size, a_mat.shape[0])
+            sims = cosine_similarity(a_mat[start:end], b_mat)
+
+            row_offsets, b_indices = np.where(sims >= threshold)
+            for offset, b_idx in zip(row_offsets.tolist(), b_indices.tolist()):
+                score = float(sims[offset, b_idx])
+                if exclude_exact and score >= 0.9999:
+                    continue
+                a_idx = start + offset
+                matches.append((score, a_idx, b_idx))
+
+        matches.sort(key=lambda item: item[0], reverse=True)
+        return [
+            {
+                "similarity": round(score, 4),
+                "a": a_texts[a_idx],
+                "b": b_texts[b_idx],
+            }
+            for score, a_idx, b_idx in matches[:top_k]
+        ]
+
+    samples = {
+        "train_validation": top_near_duplicate_pairs(
+            train_texts, val_texts, train_mat, val_mat, threshold=threshold, top_k=5
+        ),
+        "train_test": top_near_duplicate_pairs(
+            train_texts, test_texts, train_mat, test_mat, threshold=threshold, top_k=5
+        ),
+    }
+
+    for pair_name, items in samples.items():
+        print(f"[near-dup samples:{pair_name}]", flush=True)
+        for item in items:
+            print(f"  {item['similarity']:.4f} | {item['a']!r} <-> {item['b']!r}", flush=True)
 
     def compute_length_stats(texts: pd.Series) -> dict[str, int | float]:
         char_length = texts.fillna("").astype(str).str.len()
@@ -151,6 +249,7 @@ def main():
         "test":compute_length_stats(test_df["text"]),
     }
 
+
     reports = {
             "counts": {
             "train": len(splits["train"]),
@@ -160,6 +259,7 @@ def main():
         },
         "train_class":train_class,
         "duplicates":duplicates,
+        "near_duplicates":near_duplicates,
         "text_lengths":text_lengths,
     }
 
