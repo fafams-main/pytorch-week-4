@@ -1,5 +1,5 @@
 import json
-from .data import text_normalizer
+from .vocab import text_normalizer
 
 def load_vocabulary(vocab_path):
 
