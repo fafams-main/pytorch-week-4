@@ -15,7 +15,8 @@ dependencies = [
     "scikit-learn==1.9.1",
     "pandas==3.1.1",
     "matplotlib==3.11.2",
-    "pytest==9.1.1"
+    "pytest==9.1.1",
+    "datasets==5.2.0"
 ]
 
 [tool.setuptools]
@@ -50,5 +51,5 @@ evaluate = [
 checkpoint_url = ""
 
 metric_name = ""
-metric_value = 
-tolerance = 
+metric_value = 0.0
+tolerance = 0.0
