@@ -4,27 +4,25 @@ from collections import Counter
 from pathlib import Path
 import pandas as pd
 from .data import load_data
-
+import re
 
 
 
 def text_normalizer(text)->str:
     if text is None or pd.isna(text):
         return ""
-    return " ".join(str(text).lower().split()).strip()
+    return " ".join(re.sub(r"([?,!.:;()/])", r" \1 ", str(text).lower()).split())
 
 def vocabulary(train_df: pd.DataFrame,train_indices,min_freq=2):
     special_tokens = {"<pad>", "<unk>"}
     vocab = Counter()
     train_text_col = train_df["text"]
- 
-
     
-    train_text ={
+    train_text =[
         text_normalizer(train_text_col.iloc[i])
         for i in train_indices
-    }
-    train_text.discard ("")
+        if text_normalizer(train_text_col.iloc[i]) != ""
+    ]
 
     for text in train_text:
         vocab.update(text.split())
@@ -43,7 +41,7 @@ def vocabulary(train_df: pd.DataFrame,train_indices,min_freq=2):
 
     metadata = {
         "min_freq":min_freq,
-        "special_tokens":list(special_tokens),
+        "special_tokens":["<pad>","<unk>"],
         "total_tokens":len(vocab),
         "kept_tokens":len(filtered_vocab),
     }
